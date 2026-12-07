@@ -17,30 +17,33 @@ DATABASE_URL = (
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
-def get_conn():
-       return psycopg2.connect(DATABASE_URL)
 
- def init_db():
-       conn = get_conn()
-       c = conn.cursor()
-       c.execute(
-           "CREATE TABLE IF NOT EXISTS users (user_id BIGINT PRIMARY KEY,"
-           " full_name TEXT, username TEXT, joined_at TEXT)"
-       )
-       c.execute(
-           "CREATE TABLE IF NOT EXISTS surveys (id TEXT PRIMARY KEY, creator_id"
-           " BIGINT, title TEXT, questions TEXT, is_active INTEGER DEFAULT 1,"
-           " max_responses INTEGER DEFAULT 0, req_channel TEXT, created_at"
-           " TEXT)"
-       )
-       c.execute(
-           "CREATE TABLE IF NOT EXISTS responses (id SERIAL PRIMARY KEY,"
-           " survey_id TEXT, user_id BIGINT, user_name TEXT, username TEXT,"
-           " answers TEXT, submitted_at TEXT)"
-       )
-       conn.commit()
-       conn.close()
-def def save_user(user: types.User):
+def get_conn():
+    return psycopg2.connect(DATABASE_URL)
+
+
+def init_db():
+    conn = get_conn()
+    c = conn.cursor()
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS users (user_id BIGINT PRIMARY KEY,"
+        " full_name TEXT, username TEXT, joined_at TEXT)"
+    )
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS surveys (id TEXT PRIMARY KEY, creator_id"
+        " BIGINT, title TEXT, questions TEXT, is_active INTEGER DEFAULT 1,"
+        " max_responses INTEGER DEFAULT 0, req_channel TEXT, created_at TEXT)"
+    )
+    c.execute(
+        "CREATE TABLE IF NOT EXISTS responses (id SERIAL PRIMARY KEY,"
+        " survey_id TEXT, user_id BIGINT, user_name TEXT, username TEXT,"
+        " answers TEXT, submitted_at TEXT)"
+    )
+    conn.commit()
+    conn.close()
+
+
+def save_user(user: types.User):
     conn = get_conn()
     c = conn.cursor()
     c.execute(
@@ -55,6 +58,7 @@ def def save_user(user: types.User):
     )
     conn.commit()
     conn.close()
+
 
 
 
