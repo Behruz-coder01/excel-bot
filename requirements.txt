@@ -1,3 +1,4 @@
 aiogram
 openpyxl
 aiohttp
+psycopg2-binary
