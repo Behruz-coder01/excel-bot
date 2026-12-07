@@ -22,7 +22,7 @@ def get_conn():
        return psycopg2.connect(DATABASE_URL)
 
 
-   def init_db():
+def init_db():
        conn = get_conn()
        c = conn.cursor()
        c.execute(
