@@ -18,7 +18,6 @@ bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 
-def ```python
    def get_conn():
        return psycopg2.connect(DATABASE_URL)
 
