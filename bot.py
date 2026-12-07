@@ -1,4 +1,5 @@
-import asyncio, json, os, sqlite3, uuid
+import asyncio, json, os, uuid
+import psycopg2
 from datetime import datetime
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -10,34 +11,44 @@ from aiogram.types import FSInputFile, InlineKeyboardButton, InlineKeyboardMarku
 
 BOT_TOKEN = "9035125765:AAEcPhXqsa9zyt6zYyVOtgtnLl7vM4Ak7xE"
 SUPER_ADMIN_ID = 228691998
+DATABASE_URL = (
+    "postgresql://postgres.nihfwbgsuanhyennbwfm:[_SWhyG!py3J%saxx]@aws-1-ap-southeast-2.pooler.supabase.com:5432/postgres"
+)    
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 
 
-def init_db():
-    conn = sqlite3.connect("surveys.db")
+def ```python
+   def get_conn():
+       return psycopg2.connect(DATABASE_URL)
+
+
+   def init_db():
+       conn = get_conn()
+       c = conn.cursor()
+       c.execute(
+           "CREATE TABLE IF NOT EXISTS users (user_id BIGINT PRIMARY KEY,"
+           " full_name TEXT, username TEXT, joined_at TEXT)"
+       )
+       c.execute(
+           "CREATE TABLE IF NOT EXISTS surveys (id TEXT PRIMARY KEY, creator_id"
+           " BIGINT, title TEXT, questions TEXT, is_active INTEGER DEFAULT 1,"
+           " max_responses INTEGER DEFAULT 0, req_channel TEXT, created_at"
+           " TEXT)"
+       )
+       c.execute(
+           "CREATE TABLE IF NOT EXISTS responses (id SERIAL PRIMARY KEY,"
+           " survey_id TEXT, user_id BIGINT, user_name TEXT, username TEXT,"
+           " answers TEXT, submitted_at TEXT)"
+       )
+       conn.commit()
+       conn.close()
+def def save_user(user: types.User):
+    conn = get_conn()
     c = conn.cursor()
     c.execute(
-        "CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY,"
-        " full_name TEXT, username TEXT, joined_at TEXT)"
-    )
-    c.execute(
-        "CREATE TABLE IF NOT EXISTS surveys (id TEXT PRIMARY KEY, creator_id"
-        " INTEGER, title TEXT, questions TEXT, is_active INTEGER DEFAULT 1,"
-        " max_responses INTEGER DEFAULT 0, req_channel TEXT, created_at TEXT)"
-    )
-    c.execute(
-        "CREATE TABLE IF NOT EXISTS responses (id INTEGER PRIMARY KEY"
-        " AUTOINCREMENT, survey_id TEXT, user_id INTEGER, user_name TEXT,"
-        " username TEXT, answers TEXT, submitted_at TEXT)"
-    )
-    conn.commit()
-    conn.close()
-def save_user(user: types.User):
-    conn = sqlite3.connect("surveys.db")
-    c = conn.cursor()
-    c.execute(
-        "INSERT OR IGNORE INTO users VALUES (?, ?, ?, ?)",
+        "INSERT INTO users VALUES (%s, %s, %s, %s) ON CONFLICT (user_id) DO"
+        " NOTHING",
         (
             user.id,
             user.full_name,
@@ -47,6 +58,7 @@ def save_user(user: types.User):
     )
     conn.commit()
     conn.close()
+
 
 
 class CreateSurvey(StatesGroup):
@@ -171,11 +183,11 @@ async def cmd_start(
             reply_markup=main_menu_kb(),
         )
     s_id = command.args.strip()
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute(
         "SELECT title, questions, is_active, max_responses, req_channel FROM"
-        " surveys WHERE id = ?",
+        " surveys WHERE id = %s",
         (s_id,),
     )
     survey = c.fetchone()
@@ -187,7 +199,7 @@ async def cmd_start(
         conn.close()
         return await message.answer("⏸ So'rovnoma to'xtatilgan.")
     if max_r > 0:
-        c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = ?", (s_id,))
+        c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = %s", (s_id,))
         if c.fetchone()[0] >= max_r:
             conn.close()
             return await message.answer(f"🚫 Limit ({max_r} ta) to'lgan!")
@@ -216,7 +228,7 @@ async def cmd_start(
             reply_markup=kb,
         )
     c.execute(
-        "SELECT id FROM responses WHERE survey_id = ? AND user_id = ?",
+        "SELECT id FROM responses WHERE survey_id = %s AND user_id = %s",
         (s_id, message.from_user.id),
     )
     if c.fetchone():
@@ -267,11 +279,11 @@ async def get_q_text(message: types.Message, state: FSMContext):
         if not qs:
             return await message.answer("⚠️ Kamida 1 ta savol yozing!")
         s_id = str(uuid.uuid4())[:8]
-        conn = sqlite3.connect("surveys.db")
+        conn = get_conn())
         c = conn.cursor()
         c.execute(
             "INSERT INTO surveys (id, creator_id, title, questions, created_at)"
-            " VALUES (?, ?, ?, ?, ?)",
+            " VALUES (%s, %s, %s, %s, %s)",
             (
                 s_id,
                 message.from_user.id,
@@ -378,23 +390,23 @@ async def get_answer(message: types.Message, state: FSMContext):
         return await send_question(message, qs[cur], cur + 1, len(qs))
 
     s_id, title = data["survey_id"], data["title"]
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute(
         "INSERT INTO responses (survey_id, user_id, user_name, username,"
-        " answers, submitted_at) VALUES (?, ?, ?, ?, ?, ?)",
+        " answers, submitted_at) VALUES (%s, %s, %s, %s, %s, %s)",
         (
             s_id,
             message.from_user.id,
             message.from_user.full_name,
             message.from_user.username or "Yo'q",
             json.dumps(ans),
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            datetime.now().strftime("%Y-%m-%d %H:%M:%s"),
         ),
     )
-    c.execute("SELECT creator_id FROM surveys WHERE id = ?", (s_id,))
+    c.execute("SELECT creator_id FROM surveys WHERE id = %s", (s_id,))
     cr_row = c.fetchone()
-    c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = ?", (s_id,))
+    c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = %s", (s_id,))
     tot = c.fetchone()[0]
     conn.commit()
     conn.close()
@@ -417,11 +429,11 @@ async def get_answer(message: types.Message, state: FSMContext):
             pass
 @dp.message(F.text == "📋 Mening so'rovnomalarim")
 async def my_surveys(message: types.Message):
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute(
         "SELECT id, title, is_active, max_responses, req_channel FROM surveys"
-        " WHERE creator_id = ?",
+        " WHERE creator_id = %s",
         (message.from_user.id,),
     )
     surveys = c.fetchall()
@@ -430,7 +442,7 @@ async def my_surveys(message: types.Message):
         return await message.answer("📭 Sizda hali so'rovnomalar yo'q.")
     b_info = await bot.get_me()
     for s_id, title, active, max_r, req_ch in surveys:
-        c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = ?", (s_id,))
+        c.execute("SELECT COUNT(*) FROM responses WHERE survey_id = %s", (s_id,))
         cnt = c.fetchone()[0]
         st = "🟢 Faol" if active else "⏸ To'xtatilgan"
         lim = f"{max_r} ta" if max_r > 0 else "Cheksiz"
@@ -491,10 +503,10 @@ async def save_limit(message: types.Message, state: FSMContext):
     if not message.text.isdigit():
         return await message.answer("⚠️ Faqat raqam kiriting!")
     data = await state.get_data()
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute(
-        "UPDATE surveys SET max_responses = ? WHERE id = ?",
+        "UPDATE surveys SET max_responses = %s WHERE id = %s",
         (int(message.text), data["edit_s_id"]),
     )
     conn.commit()
@@ -524,10 +536,10 @@ async def save_chan(message: types.Message, state: FSMContext):
             "⚠️ Kanal nomi `@` bilan boshlanishi kerak!"
         )
     data = await state.get_data()
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute(
-        "UPDATE surveys SET req_channel = ? WHERE id = ?",
+        "UPDATE surveys SET req_channel = %s WHERE id = %s",
         (val, data["edit_s_id"]),
     )
     conn.commit()
@@ -539,11 +551,11 @@ async def save_chan(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("stat_"))
 async def show_stats(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
-    c.execute("SELECT title, questions FROM surveys WHERE id = ?", (s_id,))
+    c.execute("SELECT title, questions FROM surveys WHERE id = %s", (s_id,))
     survey = c.fetchone()
-    c.execute("SELECT answers FROM responses WHERE survey_id = ?", (s_id,))
+    c.execute("SELECT answers FROM responses WHERE survey_id = %s", (s_id,))
     rows = c.fetchall()
     conn.close()
     if not rows:
@@ -566,13 +578,13 @@ async def show_stats(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("excel_"))
 async def export_excel(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
-    c.execute("SELECT title, questions FROM surveys WHERE id = ?", (s_id,))
+    c.execute("SELECT title, questions FROM surveys WHERE id = %s", (s_id,))
     survey = c.fetchone()
     c.execute(
         "SELECT user_name, username, answers, submitted_at FROM responses WHERE"
-        " survey_id = ?",
+        " survey_id = %s",
         (s_id,),
     )
     rows = c.fetchall()
@@ -633,13 +645,13 @@ async def export_excel(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("toggle_"))
 async def toggle_survey(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
-    c.execute("SELECT is_active FROM surveys WHERE id = ?", (s_id,))
+    c.execute("SELECT is_active FROM surveys WHERE id = %s", (s_id,))
     row = c.fetchone()
     if row:
         c.execute(
-            "UPDATE surveys SET is_active = ? WHERE id = ?",
+            "UPDATE surveys SET is_active = %s WHERE id = %s",
             (0 if row[0] else 1, s_id),
         )
         conn.commit()
@@ -651,10 +663,10 @@ async def toggle_survey(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("del_"))
 async def delete_survey(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
-    c.execute("DELETE FROM surveys WHERE id = ?", (s_id,))
-    c.execute("DELETE FROM responses WHERE survey_id = ?", (s_id,))
+    c.execute("DELETE FROM surveys WHERE id = %s", (s_id,))
+    c.execute("DELETE FROM responses WHERE survey_id = %s", (s_id,))
     conn.commit()
     conn.close()
     await callback.answer("🗑 O'chirildi!", show_alert=True)
@@ -665,7 +677,7 @@ async def delete_survey(callback: types.CallbackQuery):
 async def admin_panel(message: types.Message):
     if message.from_user.id != SUPER_ADMIN_ID:
         return
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute("SELECT COUNT(*) FROM users")
     u_cnt = c.fetchone()[0]
@@ -704,7 +716,7 @@ async def start_broadcast(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.message(AdminBroadcast.waiting_for_msg)
 async def send_broadcast(message: types.Message, state: FSMContext):
-    conn = sqlite3.connect("surveys.db")
+    conn = get_conn())
     c = conn.cursor()
     c.execute("SELECT user_id FROM users")
     users = c.fetchall()
