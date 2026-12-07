@@ -42,7 +42,7 @@ def init_db():
        )
        conn.commit()
        conn.close()
-def def save_user(user: types.User):
+    def save_user(user: types.User):
     conn = get_conn()
     c = conn.cursor()
     c.execute(
