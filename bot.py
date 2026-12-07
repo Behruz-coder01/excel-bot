@@ -183,7 +183,7 @@ async def cmd_start(
             reply_markup=main_menu_kb(),
         )
     s_id = command.args.strip()
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute(
         "SELECT title, questions, is_active, max_responses, req_channel FROM"
@@ -279,7 +279,7 @@ async def get_q_text(message: types.Message, state: FSMContext):
         if not qs:
             return await message.answer("⚠️ Kamida 1 ta savol yozing!")
         s_id = str(uuid.uuid4())[:8]
-        conn = get_conn())
+        conn = get_con()
         c = conn.cursor()
         c.execute(
             "INSERT INTO surveys (id, creator_id, title, questions, created_at)"
@@ -390,7 +390,7 @@ async def get_answer(message: types.Message, state: FSMContext):
         return await send_question(message, qs[cur], cur + 1, len(qs))
 
     s_id, title = data["survey_id"], data["title"]
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute(
         "INSERT INTO responses (survey_id, user_id, user_name, username,"
@@ -429,7 +429,7 @@ async def get_answer(message: types.Message, state: FSMContext):
             pass
 @dp.message(F.text == "📋 Mening so'rovnomalarim")
 async def my_surveys(message: types.Message):
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute(
         "SELECT id, title, is_active, max_responses, req_channel FROM surveys"
@@ -503,7 +503,7 @@ async def save_limit(message: types.Message, state: FSMContext):
     if not message.text.isdigit():
         return await message.answer("⚠️ Faqat raqam kiriting!")
     data = await state.get_data()
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute(
         "UPDATE surveys SET max_responses = %s WHERE id = %s",
@@ -536,7 +536,7 @@ async def save_chan(message: types.Message, state: FSMContext):
             "⚠️ Kanal nomi `@` bilan boshlanishi kerak!"
         )
     data = await state.get_data()
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute(
         "UPDATE surveys SET req_channel = %s WHERE id = %s",
@@ -551,7 +551,7 @@ async def save_chan(message: types.Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("stat_"))
 async def show_stats(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("SELECT title, questions FROM surveys WHERE id = %s", (s_id,))
     survey = c.fetchone()
@@ -578,7 +578,7 @@ async def show_stats(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("excel_"))
 async def export_excel(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("SELECT title, questions FROM surveys WHERE id = %s", (s_id,))
     survey = c.fetchone()
@@ -645,7 +645,7 @@ async def export_excel(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("toggle_"))
 async def toggle_survey(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("SELECT is_active FROM surveys WHERE id = %s", (s_id,))
     row = c.fetchone()
@@ -663,7 +663,7 @@ async def toggle_survey(callback: types.CallbackQuery):
 @dp.callback_query(F.data.startswith("del_"))
 async def delete_survey(callback: types.CallbackQuery):
     s_id = callback.data.split("_")[1]
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("DELETE FROM surveys WHERE id = %s", (s_id,))
     c.execute("DELETE FROM responses WHERE survey_id = %s", (s_id,))
@@ -677,7 +677,7 @@ async def delete_survey(callback: types.CallbackQuery):
 async def admin_panel(message: types.Message):
     if message.from_user.id != SUPER_ADMIN_ID:
         return
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("SELECT COUNT(*) FROM users")
     u_cnt = c.fetchone()[0]
@@ -716,7 +716,7 @@ async def start_broadcast(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.message(AdminBroadcast.waiting_for_msg)
 async def send_broadcast(message: types.Message, state: FSMContext):
-    conn = get_conn())
+    conn = get_con()
     c = conn.cursor()
     c.execute("SELECT user_id FROM users")
     users = c.fetchall()
